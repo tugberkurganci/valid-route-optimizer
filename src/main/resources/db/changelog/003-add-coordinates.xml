@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="003-add-lat-lng" author="dev">
+        <addColumn tableName="locations">
+            <column name="latitude" type="double"/>
+            <column name="longitude" type="double"/>
+        </addColumn>
+
+        <sql>
+            UPDATE locations SET latitude = 41.2608, longitude = 28.7419 WHERE location_code = 'IST';
+            UPDATE locations SET latitude = 40.8986, longitude = 29.3092 WHERE location_code = 'SAW';
+            UPDATE locations SET latitude = 51.4700, longitude = -0.4543 WHERE location_code = 'LHR';
+            UPDATE locations SET latitude = 36.8987, longitude = 30.8005 WHERE location_code = 'AYT';
+            UPDATE locations SET latitude = 41.0370, longitude = 28.9850 WHERE location_code = 'CCIST';
+            UPDATE locations SET latitude = 51.5560, longitude = -0.2795 WHERE location_code = 'WEMBL';
+            UPDATE locations SET latitude = 40.9927, longitude = 29.0235 WHERE location_code = 'KDKOY';
+            UPDATE locations SET latitude = 40.1281, longitude = 32.9951 WHERE location_code = 'ESB';
+            UPDATE locations SET latitude = 39.9208, longitude = 32.8541 WHERE location_code = 'KZLAY';
+            UPDATE locations SET latitude = 51.1537, longitude = -0.1821 WHERE location_code = 'LGW';
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>
