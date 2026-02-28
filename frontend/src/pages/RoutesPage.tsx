@@ -9,6 +9,11 @@ import RouteMap from '../components/RouteMap';
 const TRANSPORT_COLORS: Record<string, string> = { FLIGHT: 'blue', BUS: 'green', SUBWAY: 'orange', UBER: 'purple' };
 const TRANSPORT_ICONS: Record<string, string> = { FLIGHT: '✈', BUS: '🚌', SUBWAY: '🚇', UBER: '🚗' };
 
+const formatPrice = (value?: number) => {
+  if (value == null) return '-';
+  return `$${value.toFixed(2)}`;
+};
+
 const RoutesPage: React.FC = () => {
   const [locations, setLocations] = useState<Location[]>([]);
   const [origin, setOrigin] = useState<string>();
@@ -77,6 +82,30 @@ const RoutesPage: React.FC = () => {
       ),
     },
     {
+      title: 'Price',
+      key: 'price',
+      width: 160,
+      render: (_: any, r: Route) => {
+        if (r.totalPrice == null) return '-';
+        if (r.hasOffer && r.totalDiscountedPrice != null) {
+          return (
+            <Space direction="vertical" size={0}>
+              <Typography.Text delete type="secondary">{formatPrice(r.totalPrice)}</Typography.Text>
+              <Typography.Text strong style={{ color: '#f5222d' }}>{formatPrice(r.totalDiscountedPrice)}</Typography.Text>
+            </Space>
+          );
+        }
+        return <Typography.Text strong>{formatPrice(r.totalPrice)}</Typography.Text>;
+      },
+    },
+    {
+      title: 'Offer',
+      key: 'offer',
+      width: 80,
+      render: (_: any, r: Route) =>
+        r.hasOffer ? <Tag color="red">DEAL</Tag> : null,
+    },
+    {
       title: '',
       key: 'action',
       width: 80,
@@ -89,14 +118,36 @@ const RoutesPage: React.FC = () => {
   ];
 
   const buildTimelineSteps = (legs: RouteLeg[]) => {
-    const steps: { title: string; description: string }[] = [];
+    const steps: { title: string; description: React.ReactNode }[] = [];
     legs.forEach((leg, i) => {
       if (i === 0) {
         steps.push({ title: `${leg.originLocationName} (${leg.originLocationCode})`, description: 'Start' });
       }
+
+      const priceInfo = leg.price != null ? (
+        <Space direction="vertical" size={0} style={{ marginTop: 4 }}>
+          {leg.company && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{leg.company}</Typography.Text>}
+          {leg.discountedPrice != null ? (
+            <>
+              <Typography.Text delete type="secondary" style={{ fontSize: 12 }}>{formatPrice(leg.price)}</Typography.Text>
+              <Typography.Text strong style={{ color: '#f5222d', fontSize: 13 }}>
+                {formatPrice(leg.discountedPrice)} ({leg.offerTitle})
+              </Typography.Text>
+            </>
+          ) : (
+            <Typography.Text strong style={{ fontSize: 13 }}>{formatPrice(leg.price)}</Typography.Text>
+          )}
+        </Space>
+      ) : undefined;
+
       steps.push({
         title: `${TRANSPORT_ICONS[leg.transportationType]} ${leg.transportationType}`,
-        description: `${leg.originLocationCode} → ${leg.destinationLocationCode}`,
+        description: (
+          <div>
+            <div>{leg.originLocationCode} → {leg.destinationLocationCode}</div>
+            {priceInfo}
+          </div>
+        ),
       });
       steps.push({
         title: `${leg.destinationLocationName} (${leg.destinationLocationCode})`,
@@ -157,11 +208,28 @@ const RoutesPage: React.FC = () => {
         title="Route Details"
         open={!!selectedRoute}
         onClose={() => setSelectedRoute(null)}
-        width={400}
+        width={420}
       >
         {selectedRoute && (
           <>
             <RouteMap route={selectedRoute} />
+            {selectedRoute.totalPrice != null && (
+              <Card size="small" style={{ marginBottom: 16 }}>
+                <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+                  <Typography.Text>Total Price:</Typography.Text>
+                  {selectedRoute.hasOffer && selectedRoute.totalDiscountedPrice != null ? (
+                    <Space>
+                      <Typography.Text delete type="secondary">{formatPrice(selectedRoute.totalPrice)}</Typography.Text>
+                      <Typography.Text strong style={{ color: '#f5222d', fontSize: 16 }}>
+                        {formatPrice(selectedRoute.totalDiscountedPrice)}
+                      </Typography.Text>
+                    </Space>
+                  ) : (
+                    <Typography.Text strong style={{ fontSize: 16 }}>{formatPrice(selectedRoute.totalPrice)}</Typography.Text>
+                  )}
+                </Space>
+              </Card>
+            )}
             <Steps
               direction="vertical"
               current={buildTimelineSteps(selectedRoute.legs).length}

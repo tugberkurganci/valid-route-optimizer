@@ -46,13 +46,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/", "/index.html", "/assets/**", "/*.js", "/*.css", "/favicon.ico", "/login", "/routes", "/locations", "/transportations").permitAll()
-                        // Routes and location listing - any authenticated user
+                        // Routes, locations, and active offers - any authenticated user
                         .requestMatchers(HttpMethod.GET, "/api/routes").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/locations").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/locations/{id}").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/offers/active").authenticated()
                         // CRUD write operations - admin only
                         .requestMatchers("/api/locations/**").hasRole("ADMIN")
                         .requestMatchers("/api/transportations/**").hasRole("ADMIN")
+                        .requestMatchers("/api/offers/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -73,7 +75,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of("http://localhost:5173", "http://localhost:8080"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

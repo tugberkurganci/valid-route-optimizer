@@ -7,6 +7,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -34,6 +35,11 @@ public class Transportation {
     @Enumerated(EnumType.STRING)
     @Column(name = "transportation_type", nullable = false)
     private TransportationType transportationType;
+
+    private String company;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "operating_days", columnDefinition = "jsonb", nullable = false)

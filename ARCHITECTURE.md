@@ -195,7 +195,7 @@ Bu projenin en kritik kismi. Tum gecerli rotalari bulma algoritmasi.
 
 ### Algoritma Akisi (Satir Satir)
 
-BFS/DFS yerine **dogrudan enumeration** yaklasimi. Cunku yapi sabit (max 3, tam 1 ucus):
+Yapi sabit (max 3, tam 1 ucus):
 
 ```
 findRoutes("CCIST", "WEMBL", 2026-02-27)

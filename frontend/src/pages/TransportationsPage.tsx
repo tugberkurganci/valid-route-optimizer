@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Table, Button, Modal, Form, Select, Space, Popconfirm, message, Card, Tag, Checkbox } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, Space, Popconfirm, message, Card, Tag, Checkbox } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import type { Transportation, Location } from '../types';
 import { getTransportations, createTransportation, updateTransportation, deleteTransportation, getLocations } from '../api';
@@ -43,6 +43,8 @@ const TransportationsPage: React.FC = () => {
       destinationLocationId: record.destinationLocation.id,
       transportationType: record.transportationType,
       operatingDays: record.operatingDays,
+      company: record.company,
+      price: record.price,
     });
     setModalOpen(true);
   };
@@ -94,6 +96,19 @@ const TransportationsPage: React.FC = () => {
       render: (type: string) => <Tag color={TRANSPORT_COLORS[type]}>{type}</Tag>,
     },
     {
+      title: 'Company',
+      dataIndex: 'company',
+      key: 'company',
+      render: (v: string) => v || '-',
+    },
+    {
+      title: 'Price',
+      dataIndex: 'price',
+      key: 'price',
+      width: 100,
+      render: (v: number) => v != null ? `$${v.toFixed(2)}` : '-',
+    },
+    {
       title: 'Operating Days',
       dataIndex: 'operatingDays',
       key: 'days',
@@ -136,6 +151,12 @@ const TransportationsPage: React.FC = () => {
           </Form.Item>
           <Form.Item name="transportationType" label="Type" rules={[{ required: true }]}>
             <Select options={['FLIGHT', 'BUS', 'SUBWAY', 'UBER'].map((t) => ({ label: t, value: t }))} />
+          </Form.Item>
+          <Form.Item name="company" label="Company">
+            <Input placeholder="e.g. National Airlines" />
+          </Form.Item>
+          <Form.Item name="price" label="Price ($)">
+            <InputNumber min={0} step={0.01} style={{ width: '100%' }} placeholder="e.g. 450.00" />
           </Form.Item>
           <Form.Item name="operatingDays" label="Operating Days" rules={[{ required: true }]}>
             <Checkbox.Group

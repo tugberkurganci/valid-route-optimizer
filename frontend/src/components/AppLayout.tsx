@@ -5,6 +5,7 @@ import {
   CarOutlined,
   SearchOutlined,
   LogoutOutlined,
+  GiftOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +22,7 @@ const AppLayout: React.FC = () => {
       ? [
           { key: '/locations', icon: <EnvironmentOutlined />, label: 'Locations' },
           { key: '/transportations', icon: <CarOutlined />, label: 'Transportations' },
+          { key: '/offers', icon: <GiftOutlined />, label: 'Offers' },
         ]
       : []),
     { key: '/routes', icon: <SearchOutlined />, label: 'Routes' },

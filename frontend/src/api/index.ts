@@ -1,5 +1,5 @@
 import api from './client';
-import type { Location, Transportation, Route, AuthResponse } from '../types';
+import type { Location, Transportation, Route, AuthResponse, Offer } from '../types';
 
 // Auth
 export const login = (username: string, password: string) =>
@@ -20,15 +20,46 @@ export const createTransportation = (data: {
   destinationLocationId: number;
   transportationType: string;
   operatingDays: number[];
+  company?: string;
+  price?: number;
 }) => api.post<Transportation>('/transportations', data);
 export const updateTransportation = (id: number, data: {
   originLocationId: number;
   destinationLocationId: number;
   transportationType: string;
   operatingDays: number[];
+  company?: string;
+  price?: number;
 }) => api.put<Transportation>(`/transportations/${id}`, data);
 export const deleteTransportation = (id: number) => api.delete(`/transportations/${id}`);
 
 // Routes
 export const searchRoutes = (origin: string, destination: string, date: string) =>
   api.get<Route[]>('/routes', { params: { origin, destination, date } });
+
+// Offers
+export const getOffers = () => api.get<Offer[]>('/offers');
+export const getOffer = (id: number) => api.get<Offer>(`/offers/${id}`);
+export const getActiveOffers = () => api.get<Offer[]>('/offers/active');
+export const createOffer = (data: {
+  title: string;
+  description?: string;
+  originLocationId?: number;
+  destinationLocationId?: number;
+  transportationType?: string;
+  discountPercentage: number;
+  validFrom: string;
+  validTo: string;
+}) => api.post<Offer>('/offers', data);
+export const updateOffer = (id: number, data: {
+  title: string;
+  description?: string;
+  originLocationId?: number;
+  destinationLocationId?: number;
+  transportationType?: string;
+  discountPercentage: number;
+  validFrom: string;
+  validTo: string;
+}) => api.put<Offer>(`/offers/${id}`, data);
+export const toggleOffer = (id: number) => api.patch<Offer>(`/offers/${id}/toggle`);
+export const deleteOffer = (id: number) => api.delete(`/offers/${id}`);

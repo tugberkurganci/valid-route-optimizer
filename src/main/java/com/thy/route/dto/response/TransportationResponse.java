@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Data
@@ -19,6 +20,8 @@ public class TransportationResponse {
     private LocationResponse originLocation;
     private LocationResponse destinationLocation;
     private TransportationType transportationType;
+    private String company;
+    private BigDecimal price;
     private List<Integer> operatingDays;
 
     public static TransportationResponse from(Transportation entity) {
@@ -27,6 +30,8 @@ public class TransportationResponse {
                 .originLocation(LocationResponse.from(entity.getOriginLocation()))
                 .destinationLocation(LocationResponse.from(entity.getDestinationLocation()))
                 .transportationType(entity.getTransportationType())
+                .company(entity.getCompany())
+                .price(entity.getPrice())
                 .operatingDays(entity.getOperatingDays())
                 .build();
     }

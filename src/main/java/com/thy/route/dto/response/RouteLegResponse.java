@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 @Data
 @NoArgsConstructor
@@ -23,4 +24,9 @@ public class RouteLegResponse implements Serializable {
     private Double destinationLatitude;
     private Double destinationLongitude;
     private TransportationType transportationType;
+    private String company;
+    private BigDecimal price;
+    private BigDecimal discountedPrice;
+    private BigDecimal discountPercentage;
+    private String offerTitle;
 }

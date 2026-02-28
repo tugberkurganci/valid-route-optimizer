@@ -8,5 +8,6 @@
     <include file="db/changelog/001-create-tables.xml"/>
     <include file="db/changelog/002-seed-data.xml"/>
     <include file="db/changelog/003-add-coordinates.xml"/>
+    <include file="db/changelog/004-add-offers-and-pricing.xml"/>
 
 </databaseChangeLog>

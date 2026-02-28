@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- Add company and price to transportations -->
+    <changeSet id="004-add-company-price" author="dev">
+        <addColumn tableName="transportations">
+            <column name="company" type="varchar(255)"/>
+            <column name="price" type="decimal(10,2)"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- Create offers table -->
+    <changeSet id="004-create-offers-table" author="dev">
+        <createTable tableName="offers">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="title" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="text"/>
+            <column name="origin_location_id" type="bigint"/>
+            <column name="destination_location_id" type="bigint"/>
+            <column name="transportation_type" type="varchar(20)"/>
+            <column name="discount_percentage" type="decimal(5,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_to" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="offers" baseColumnNames="origin_location_id"
+                                 referencedTableName="locations" referencedColumnNames="id"
+                                 constraintName="fk_offer_origin"/>
+        <addForeignKeyConstraint baseTableName="offers" baseColumnNames="destination_location_id"
+                                 referencedTableName="locations" referencedColumnNames="id"
+                                 constraintName="fk_offer_destination"/>
+    </changeSet>
+
+    <!-- Seed transportation prices and companies -->
+    <changeSet id="004-seed-prices" author="dev">
+        <sql>
+            UPDATE transportations SET company = 'National Airlines', price = 450.00 WHERE id = 1;
+            UPDATE transportations SET company = 'National Airlines', price = 380.00 WHERE id = 2;
+            UPDATE transportations SET company = 'National Airlines', price = 200.00 WHERE id = 3;
+            UPDATE transportations SET company = 'National Airlines', price = 520.00 WHERE id = 4;
+            UPDATE transportations SET company = 'National Airlines', price = 410.00 WHERE id = 5;
+            UPDATE transportations SET company = 'City Rides', price = 35.00 WHERE id = 6;
+            UPDATE transportations SET company = 'Metro Bus Co', price = 8.00 WHERE id = 7;
+            UPDATE transportations SET company = 'City Metro', price = 5.00 WHERE id = 8;
+            UPDATE transportations SET company = 'Metro Bus Co', price = 12.00 WHERE id = 9;
+            UPDATE transportations SET company = 'Metro Bus Co', price = 10.00 WHERE id = 10;
+            UPDATE transportations SET company = 'Capital Bus', price = 15.00 WHERE id = 11;
+            UPDATE transportations SET company = 'Capital Metro', price = 4.00 WHERE id = 12;
+            UPDATE transportations SET company = 'London Transit', price = 6.00 WHERE id = 13;
+            UPDATE transportations SET company = 'City Rides UK', price = 25.00 WHERE id = 14;
+            UPDATE transportations SET company = 'City Rides UK', price = 30.00 WHERE id = 15;
+        </sql>
+    </changeSet>
+
+    <!-- Seed sample offers -->
+    <changeSet id="004-seed-offers" author="dev">
+        <sql>
+            INSERT INTO offers (title, description, origin_location_id, destination_location_id, transportation_type, discount_percentage, valid_from, valid_to, active) VALUES
+            ('Early Bird Flight Deal', '20% off on all IST-LHR flights booked in advance', 1, 3, 'FLIGHT', 20.00, '2026-01-01', '2026-06-30', true),
+            ('Weekend Bus Special', '15% off on all bus transfers', NULL, NULL, 'BUS', 15.00, '2026-02-01', '2026-03-31', true),
+            ('Spring Campaign', '10% off on all routes to London', NULL, 3, NULL, 10.00, '2026-03-01', '2026-05-31', true),
+            ('Expired Promo', '50% off everything', NULL, NULL, NULL, 50.00, '2025-01-01', '2025-12-31', false);
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

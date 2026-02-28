@@ -3,11 +3,13 @@ package com.thy.route.service;
 import com.thy.route.dto.response.RouteLegResponse;
 import com.thy.route.dto.response.RouteResponse;
 import com.thy.route.entity.Location;
+import com.thy.route.entity.Offer;
 import com.thy.route.entity.Transportation;
 import com.thy.route.entity.TransportationType;
 import com.thy.route.exception.BadRequestException;
 import com.thy.route.exception.ResourceNotFoundException;
 import com.thy.route.repository.LocationRepository;
+import com.thy.route.repository.OfferRepository;
 import com.thy.route.repository.TransportationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -17,7 +19,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +37,9 @@ class RouteServiceTest {
 
     @Mock
     private TransportationRepository transportationRepository;
+
+    @Mock
+    private OfferRepository offerRepository;
 
     @InjectMocks
     private RouteService routeService;
@@ -67,6 +74,39 @@ class RouteServiceTest {
                 .destinationLocation(destination)
                 .transportationType(type)
                 .operatingDays(operatingDays)
+                .build();
+    }
+
+    private static Transportation buildTransportation(Long id,
+                                                      Location origin,
+                                                      Location destination,
+                                                      TransportationType type,
+                                                      List<Integer> operatingDays,
+                                                      String company,
+                                                      BigDecimal price) {
+        return Transportation.builder()
+                .id(id)
+                .originLocation(origin)
+                .destinationLocation(destination)
+                .transportationType(type)
+                .operatingDays(operatingDays)
+                .company(company)
+                .price(price)
+                .build();
+    }
+
+    private static Offer buildOffer(Long id, String title, Location origin, Location destination,
+                                     TransportationType type, BigDecimal discountPct) {
+        return Offer.builder()
+                .id(id)
+                .title(title)
+                .originLocation(origin)
+                .destinationLocation(destination)
+                .transportationType(type)
+                .discountPercentage(discountPct)
+                .validFrom(LocalDate.of(2026, 1, 1))
+                .validTo(LocalDate.of(2026, 12, 31))
+                .active(true)
                 .build();
     }
 
@@ -682,6 +722,157 @@ class RouteServiceTest {
             verify(locationRepository).findByLocationCode("IST");
             verify(locationRepository).findByLocationCode("ESB");
             verifyNoMoreInteractions(locationRepository);
+        }
+    }
+
+    // ================================================================== //
+    //  Offer & Pricing tests
+    // ================================================================== //
+
+    @Nested
+    @DisplayName("Pricing and offer calculations")
+    class OfferTests {
+
+        @Test
+        @DisplayName("Route with priced legs returns correct totalPrice")
+        void pricedLegs_returnsTotalPrice() {
+            stubLocations("IST_CITY", ISTANBUL_CITY, "ESB", ESB_AIRPORT);
+
+            Transportation preBus = buildTransportation(1L, ISTANBUL_CITY, IST_AIRPORT,
+                    TransportationType.BUS, List.of(1), "Metro Bus", new BigDecimal("8.00"));
+            Transportation flight = buildTransportation(2L, IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, List.of(1), "National Airlines", new BigDecimal("450.00"));
+            stubTransportationsForDay(1, List.of(preBus, flight));
+
+            List<RouteResponse> routes = routeService.findRoutes("IST_CITY", "ESB", MONDAY);
+
+            assertThat(routes).hasSize(1);
+            RouteResponse route = routes.get(0);
+            assertThat(route.getTotalPrice()).isEqualByComparingTo(new BigDecimal("458.00"));
+            assertThat(route.isHasOffer()).isFalse();
+            assertThat(route.getTotalDiscountedPrice()).isNull();
+        }
+
+        @Test
+        @DisplayName("Route with matching offer applies discount to leg")
+        void matchingOffer_appliesDiscount() {
+            stubLocations("IST", IST_AIRPORT, "ESB", ESB_AIRPORT);
+
+            Transportation flight = buildTransportation(1L, IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, List.of(1), "National Airlines", new BigDecimal("400.00"));
+            stubTransportationsForDay(1, List.of(flight));
+
+            Offer offer = buildOffer(1L, "20% Flight Deal", IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, new BigDecimal("20.00"));
+            when(offerRepository.findMatchingOffersForLeg(1L, 2L, TransportationType.FLIGHT, MONDAY))
+                    .thenReturn(List.of(offer));
+
+            List<RouteResponse> routes = routeService.findRoutes("IST", "ESB", MONDAY);
+
+            assertThat(routes).hasSize(1);
+            RouteResponse route = routes.get(0);
+            assertThat(route.isHasOffer()).isTrue();
+            assertThat(route.getTotalPrice()).isEqualByComparingTo(new BigDecimal("400.00"));
+            assertThat(route.getTotalDiscountedPrice()).isEqualByComparingTo(new BigDecimal("320.00"));
+
+            RouteLegResponse leg = route.getLegs().get(0);
+            assertThat(leg.getPrice()).isEqualByComparingTo(new BigDecimal("400.00"));
+            assertThat(leg.getDiscountedPrice()).isEqualByComparingTo(new BigDecimal("320.00"));
+            assertThat(leg.getDiscountPercentage()).isEqualByComparingTo(new BigDecimal("20.00"));
+            assertThat(leg.getOfferTitle()).isEqualTo("20% Flight Deal");
+        }
+
+        @Test
+        @DisplayName("Multiple offers - best discount is applied")
+        void multipleOffers_bestDiscountApplied() {
+            stubLocations("IST", IST_AIRPORT, "ESB", ESB_AIRPORT);
+
+            Transportation flight = buildTransportation(1L, IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, List.of(1), "National Airlines", new BigDecimal("500.00"));
+            stubTransportationsForDay(1, List.of(flight));
+
+            Offer offer10 = buildOffer(1L, "10% Off", IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, new BigDecimal("10.00"));
+            Offer offer30 = buildOffer(2L, "30% Super Deal", IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, new BigDecimal("30.00"));
+            when(offerRepository.findMatchingOffersForLeg(1L, 2L, TransportationType.FLIGHT, MONDAY))
+                    .thenReturn(List.of(offer10, offer30));
+
+            List<RouteResponse> routes = routeService.findRoutes("IST", "ESB", MONDAY);
+
+            RouteLegResponse leg = routes.get(0).getLegs().get(0);
+            assertThat(leg.getDiscountPercentage()).isEqualByComparingTo(new BigDecimal("30.00"));
+            assertThat(leg.getDiscountedPrice()).isEqualByComparingTo(new BigDecimal("350.00"));
+            assertThat(leg.getOfferTitle()).isEqualTo("30% Super Deal");
+        }
+
+        @Test
+        @DisplayName("Offer on one leg only - partial discount on total")
+        void offerOnOneLeg_partialDiscount() {
+            stubLocations("IST_CITY", ISTANBUL_CITY, "ESB", ESB_AIRPORT);
+
+            Transportation preBus = buildTransportation(1L, ISTANBUL_CITY, IST_AIRPORT,
+                    TransportationType.BUS, List.of(1), "Metro Bus", new BigDecimal("10.00"));
+            Transportation flight = buildTransportation(2L, IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, List.of(1), "National Airlines", new BigDecimal("400.00"));
+            stubTransportationsForDay(1, List.of(preBus, flight));
+
+            // No offer on bus leg
+            when(offerRepository.findMatchingOffersForLeg(4L, 1L, TransportationType.BUS, MONDAY))
+                    .thenReturn(Collections.emptyList());
+            // Offer only on flight
+            Offer flightOffer = buildOffer(1L, "Flight 25% Off", IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, new BigDecimal("25.00"));
+            when(offerRepository.findMatchingOffersForLeg(1L, 2L, TransportationType.FLIGHT, MONDAY))
+                    .thenReturn(List.of(flightOffer));
+
+            List<RouteResponse> routes = routeService.findRoutes("IST_CITY", "ESB", MONDAY);
+
+            RouteResponse route = routes.get(0);
+            assertThat(route.getTotalPrice()).isEqualByComparingTo(new BigDecimal("410.00"));
+            // Bus: 10.00 (no discount) + Flight: 300.00 (25% off 400) = 310.00
+            assertThat(route.getTotalDiscountedPrice()).isEqualByComparingTo(new BigDecimal("310.00"));
+            assertThat(route.isHasOffer()).isTrue();
+
+            // Bus leg: no offer
+            RouteLegResponse busLeg = route.getLegs().get(0);
+            assertThat(busLeg.getDiscountPercentage()).isNull();
+            assertThat(busLeg.getOfferTitle()).isNull();
+
+            // Flight leg: has offer
+            RouteLegResponse flightLeg = route.getLegs().get(1);
+            assertThat(flightLeg.getDiscountPercentage()).isEqualByComparingTo(new BigDecimal("25.00"));
+            assertThat(flightLeg.getOfferTitle()).isEqualTo("Flight 25% Off");
+        }
+
+        @Test
+        @DisplayName("Company and price info is included in leg response")
+        void companyAndPrice_includedInLeg() {
+            stubLocations("IST", IST_AIRPORT, "ESB", ESB_AIRPORT);
+
+            Transportation flight = buildTransportation(1L, IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, List.of(1), "National Airlines", new BigDecimal("450.00"));
+            stubTransportationsForDay(1, List.of(flight));
+
+            List<RouteResponse> routes = routeService.findRoutes("IST", "ESB", MONDAY);
+
+            RouteLegResponse leg = routes.get(0).getLegs().get(0);
+            assertThat(leg.getCompany()).isEqualTo("National Airlines");
+            assertThat(leg.getPrice()).isEqualByComparingTo(new BigDecimal("450.00"));
+        }
+
+        @Test
+        @DisplayName("No price set returns zero totalPrice")
+        void noPriceSet_returnsZeroTotal() {
+            stubLocations("IST", IST_AIRPORT, "ESB", ESB_AIRPORT);
+
+            Transportation flight = buildTransportation(1L, IST_AIRPORT, ESB_AIRPORT,
+                    TransportationType.FLIGHT, List.of(1));
+            stubTransportationsForDay(1, List.of(flight));
+
+            List<RouteResponse> routes = routeService.findRoutes("IST", "ESB", MONDAY);
+
+            assertThat(routes.get(0).getTotalPrice()).isEqualByComparingTo(BigDecimal.ZERO);
         }
     }
 }

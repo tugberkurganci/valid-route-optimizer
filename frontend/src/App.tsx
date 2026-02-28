@@ -7,6 +7,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import LocationsPage from './pages/LocationsPage';
 import TransportationsPage from './pages/TransportationsPage';
+import OffersPage from './pages/OffersPage';
 import RoutesPage from './pages/RoutesPage';
 
 const App: React.FC = () => (
@@ -24,6 +25,7 @@ const App: React.FC = () => (
           >
             <Route path="/locations" element={<ProtectedRoute adminOnly><LocationsPage /></ProtectedRoute>} />
             <Route path="/transportations" element={<ProtectedRoute adminOnly><TransportationsPage /></ProtectedRoute>} />
+            <Route path="/offers" element={<ProtectedRoute adminOnly><OffersPage /></ProtectedRoute>} />
             <Route path="/routes" element={<RoutesPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/routes" replace />} />

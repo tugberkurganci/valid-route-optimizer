@@ -3,16 +3,20 @@ package com.thy.route.service;
 import com.thy.route.dto.response.RouteLegResponse;
 import com.thy.route.dto.response.RouteResponse;
 import com.thy.route.entity.Location;
+import com.thy.route.entity.Offer;
 import com.thy.route.entity.Transportation;
 import com.thy.route.entity.TransportationType;
 import com.thy.route.exception.BadRequestException;
 import com.thy.route.exception.ResourceNotFoundException;
 import com.thy.route.repository.LocationRepository;
+import com.thy.route.repository.OfferRepository;
 import com.thy.route.repository.TransportationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -38,6 +42,7 @@ public class RouteService {
 
     private final LocationRepository locationRepository;
     private final TransportationRepository transportationRepository;
+    private final OfferRepository offerRepository;
 
     @Cacheable(value = "routes", key = "#originCode + '::' + #destinationCode + '::' + #date")
     public List<RouteResponse> findRoutes(String originCode, String destinationCode, LocalDate date) {
@@ -84,27 +89,27 @@ public class RouteService {
 
             // Case 1: direct flight (origin == flight.origin AND flight.dest == destination)
             if (originIsFlight && destIsFlight) {
-                routes.add(buildRoute(origin, destination, List.of(flight)));
+                routes.add(buildRoute(origin, destination, List.of(flight), date));
             }
 
             // Case 2: flight + post-transfer (origin == flight.origin)
             if (originIsFlight) {
                 for (Transportation post : postTransfers) {
-                    routes.add(buildRoute(origin, destination, List.of(flight, post)));
+                    routes.add(buildRoute(origin, destination, List.of(flight, post), date));
                 }
             }
 
             // Case 3: pre-transfer + flight (flight.dest == destination)
             if (destIsFlight) {
                 for (Transportation pre : preTransfers) {
-                    routes.add(buildRoute(origin, destination, List.of(pre, flight)));
+                    routes.add(buildRoute(origin, destination, List.of(pre, flight), date));
                 }
             }
 
             // Case 4: pre-transfer + flight + post-transfer
             for (Transportation pre : preTransfers) {
                 for (Transportation post : postTransfers) {
-                    routes.add(buildRoute(origin, destination, List.of(pre, flight, post)));
+                    routes.add(buildRoute(origin, destination, List.of(pre, flight, post), date));
                 }
             }
         }
@@ -112,25 +117,65 @@ public class RouteService {
         return routes;
     }
 
-    private RouteResponse buildRoute(Location origin, Location destination, List<Transportation> legs) {
-        List<RouteLegResponse> legResponses = legs.stream()
-                .map(t -> RouteLegResponse.builder()
-                        .originLocationCode(t.getOriginLocation().getLocationCode())
-                        .originLocationName(t.getOriginLocation().getName())
-                        .originLatitude(t.getOriginLocation().getLatitude())
-                        .originLongitude(t.getOriginLocation().getLongitude())
-                        .destinationLocationCode(t.getDestinationLocation().getLocationCode())
-                        .destinationLocationName(t.getDestinationLocation().getName())
-                        .destinationLatitude(t.getDestinationLocation().getLatitude())
-                        .destinationLongitude(t.getDestinationLocation().getLongitude())
-                        .transportationType(t.getTransportationType())
-                        .build())
-                .toList();
+    private RouteResponse buildRoute(Location origin, Location destination, List<Transportation> legs, LocalDate date) {
+        BigDecimal totalPrice = BigDecimal.ZERO;
+        BigDecimal totalDiscountedPrice = BigDecimal.ZERO;
+        boolean hasOffer = false;
+
+        List<RouteLegResponse> legResponses = new ArrayList<>();
+        for (Transportation t : legs) {
+            BigDecimal legPrice = t.getPrice() != null ? t.getPrice() : BigDecimal.ZERO;
+            BigDecimal discountedPrice = legPrice;
+            BigDecimal discountPct = null;
+            String offerTitle = null;
+
+            // Find best matching offer for this leg
+            List<Offer> matchingOffers = offerRepository.findMatchingOffersForLeg(
+                    t.getOriginLocation().getId(),
+                    t.getDestinationLocation().getId(),
+                    t.getTransportationType(),
+                    date);
+
+            if (!matchingOffers.isEmpty()) {
+                Offer bestOffer = matchingOffers.stream()
+                        .max((a, b) -> a.getDiscountPercentage().compareTo(b.getDiscountPercentage()))
+                        .get();
+                discountPct = bestOffer.getDiscountPercentage();
+                offerTitle = bestOffer.getTitle();
+                discountedPrice = legPrice.multiply(
+                        BigDecimal.ONE.subtract(discountPct.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP))
+                ).setScale(2, RoundingMode.HALF_UP);
+                hasOffer = true;
+            }
+
+            totalPrice = totalPrice.add(legPrice);
+            totalDiscountedPrice = totalDiscountedPrice.add(discountedPrice);
+
+            legResponses.add(RouteLegResponse.builder()
+                    .originLocationCode(t.getOriginLocation().getLocationCode())
+                    .originLocationName(t.getOriginLocation().getName())
+                    .originLatitude(t.getOriginLocation().getLatitude())
+                    .originLongitude(t.getOriginLocation().getLongitude())
+                    .destinationLocationCode(t.getDestinationLocation().getLocationCode())
+                    .destinationLocationName(t.getDestinationLocation().getName())
+                    .destinationLatitude(t.getDestinationLocation().getLatitude())
+                    .destinationLongitude(t.getDestinationLocation().getLongitude())
+                    .transportationType(t.getTransportationType())
+                    .company(t.getCompany())
+                    .price(legPrice)
+                    .discountedPrice(discountPct != null ? discountedPrice : null)
+                    .discountPercentage(discountPct)
+                    .offerTitle(offerTitle)
+                    .build());
+        }
 
         return RouteResponse.builder()
                 .origin(origin.getLocationCode())
                 .destination(destination.getLocationCode())
                 .legs(legResponses)
+                .totalPrice(totalPrice)
+                .totalDiscountedPrice(hasOffer ? totalDiscountedPrice : null)
+                .hasOffer(hasOffer)
                 .build();
     }
 

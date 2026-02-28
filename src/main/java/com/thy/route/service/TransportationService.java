@@ -40,12 +40,14 @@ public class TransportationService {
         Location destination = locationRepository.findById(request.getDestinationLocationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", request.getDestinationLocationId()));
 
-        checkDuplicate(request.getOriginLocationId(), request.getDestinationLocationId(), request.getTransportationType(), null);
+        checkDuplicate(request.getOriginLocationId(), request.getDestinationLocationId(), request.getTransportationType(), request.getCompany(), null);
 
         Transportation transportation = Transportation.builder()
                 .originLocation(origin)
                 .destinationLocation(destination)
                 .transportationType(request.getTransportationType())
+                .company(request.getCompany())
+                .price(request.getPrice())
                 .operatingDays(request.getOperatingDays())
                 .build();
         return TransportationResponse.from(transportationRepository.save(transportation));
@@ -60,11 +62,13 @@ public class TransportationService {
         Location destination = locationRepository.findById(request.getDestinationLocationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", request.getDestinationLocationId()));
 
-        checkDuplicate(request.getOriginLocationId(), request.getDestinationLocationId(), request.getTransportationType(), id);
+        checkDuplicate(request.getOriginLocationId(), request.getDestinationLocationId(), request.getTransportationType(), request.getCompany(), id);
 
         transportation.setOriginLocation(origin);
         transportation.setDestinationLocation(destination);
         transportation.setTransportationType(request.getTransportationType());
+        transportation.setCompany(request.getCompany());
+        transportation.setPrice(request.getPrice());
         transportation.setOperatingDays(request.getOperatingDays());
         return TransportationResponse.from(transportationRepository.save(transportation));
     }
@@ -78,18 +82,18 @@ public class TransportationService {
         transportationRepository.deleteById(id);
     }
 
-    private void checkDuplicate(Long originId, Long destinationId, com.thy.route.entity.TransportationType type, Long excludeId) {
+    private void checkDuplicate(Long originId, Long destinationId, com.thy.route.entity.TransportationType type, String company, Long excludeId) {
         boolean exists;
         if (excludeId != null) {
-            exists = transportationRepository.existsByOriginLocationIdAndDestinationLocationIdAndTransportationTypeAndIdNot(
-                    originId, destinationId, type, excludeId);
+            exists = transportationRepository.existsByOriginLocationIdAndDestinationLocationIdAndTransportationTypeAndCompanyAndIdNot(
+                    originId, destinationId, type, company, excludeId);
         } else {
-            exists = transportationRepository.existsByOriginLocationIdAndDestinationLocationIdAndTransportationType(
-                    originId, destinationId, type);
+            exists = transportationRepository.existsByOriginLocationIdAndDestinationLocationIdAndTransportationTypeAndCompany(
+                    originId, destinationId, type, company);
         }
         if (exists) {
-            throw new DuplicateResourceException("Transportation", "origin-destination-type",
-                    originId + "-" + destinationId + "-" + type);
+            throw new DuplicateResourceException("Transportation", "origin-destination-type-company",
+                    originId + "-" + destinationId + "-" + type + "-" + company);
         }
     }
 
