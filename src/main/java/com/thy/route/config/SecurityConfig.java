@@ -46,9 +46,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/", "/index.html", "/assets/**", "/*.js", "/*.css", "/favicon.ico", "/login", "/routes", "/locations", "/transportations").permitAll()
-                        // Routes - any authenticated user
+                        // Routes and location listing - any authenticated user
                         .requestMatchers(HttpMethod.GET, "/api/routes").authenticated()
-                        // CRUD - admin only
+                        .requestMatchers(HttpMethod.GET, "/api/locations").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/locations/{id}").authenticated()
+                        // CRUD write operations - admin only
                         .requestMatchers("/api/locations/**").hasRole("ADMIN")
                         .requestMatchers("/api/transportations/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
