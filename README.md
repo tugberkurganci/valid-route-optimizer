@@ -185,6 +185,10 @@ cd frontend && npm install && npm run dev
 
 Temel sistem kurulduktan sonra, gercek bir ulasim platformunun en kritik ihtiyaclarindan biri olan fiyatlandirma ve kampanya yonetimi icin `feature/offer` branch'inde yeni bir ozellik gelistirdik:
 
+![Rota Arama — Kampanyali Fiyatlar](docs/offer-routes.png)
+
+![Rota Detay — Bacak Bazli Fiyat](docs/offer-route-details.png)
+
 - **Fiyat ve sirket bilgisi** — Her transportation'a company ve price alanlari eklendi
 - **Kampanya sistemi** — Belirli rotalara, ulasim tiplerine veya global olarak indirim tanimlanabiliyor
 - **Kampanya eslestirme** — Rota hesaplamasi sirasinda her bacak aktif kampanyalara karsi kontrol edilir, en yuksek indirim uygulanir (kampanyalar stack edilmez)
