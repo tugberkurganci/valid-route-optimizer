@@ -4,6 +4,7 @@ import com.thy.route.dto.request.TransportationRequest;
 import com.thy.route.dto.response.TransportationResponse;
 import com.thy.route.entity.Location;
 import com.thy.route.entity.Transportation;
+import com.thy.route.exception.DuplicateResourceException;
 import com.thy.route.exception.ResourceNotFoundException;
 import com.thy.route.repository.LocationRepository;
 import com.thy.route.repository.TransportationRepository;
@@ -39,6 +40,8 @@ public class TransportationService {
         Location destination = locationRepository.findById(request.getDestinationLocationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", request.getDestinationLocationId()));
 
+        checkDuplicate(request.getOriginLocationId(), request.getDestinationLocationId(), request.getTransportationType(), null);
+
         Transportation transportation = Transportation.builder()
                 .originLocation(origin)
                 .destinationLocation(destination)
@@ -57,6 +60,8 @@ public class TransportationService {
         Location destination = locationRepository.findById(request.getDestinationLocationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", request.getDestinationLocationId()));
 
+        checkDuplicate(request.getOriginLocationId(), request.getDestinationLocationId(), request.getTransportationType(), id);
+
         transportation.setOriginLocation(origin);
         transportation.setDestinationLocation(destination);
         transportation.setTransportationType(request.getTransportationType());
@@ -71,6 +76,21 @@ public class TransportationService {
             throw new ResourceNotFoundException("Transportation", "id", id);
         }
         transportationRepository.deleteById(id);
+    }
+
+    private void checkDuplicate(Long originId, Long destinationId, com.thy.route.entity.TransportationType type, Long excludeId) {
+        boolean exists;
+        if (excludeId != null) {
+            exists = transportationRepository.existsByOriginLocationIdAndDestinationLocationIdAndTransportationTypeAndIdNot(
+                    originId, destinationId, type, excludeId);
+        } else {
+            exists = transportationRepository.existsByOriginLocationIdAndDestinationLocationIdAndTransportationType(
+                    originId, destinationId, type);
+        }
+        if (exists) {
+            throw new DuplicateResourceException("Transportation", "origin-destination-type",
+                    originId + "-" + destinationId + "-" + type);
+        }
     }
 
     private Transportation getTransportationOrThrow(Long id) {

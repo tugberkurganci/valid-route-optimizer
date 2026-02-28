@@ -18,4 +18,10 @@ public interface TransportationRepository extends JpaRepository<Transportation, 
             nativeQuery = true)
     List<Transportation> findByOperatingDayAndType(@Param("dayOfWeek") String dayOfWeek,
                                                     @Param("type") String type);
+
+    boolean existsByOriginLocationIdAndDestinationLocationIdAndTransportationType(
+            Long originLocationId, Long destinationLocationId, TransportationType transportationType);
+
+    boolean existsByOriginLocationIdAndDestinationLocationIdAndTransportationTypeAndIdNot(
+            Long originLocationId, Long destinationLocationId, TransportationType transportationType, Long id);
 }
